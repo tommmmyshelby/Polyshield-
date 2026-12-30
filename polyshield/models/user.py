@@ -1,13 +1,14 @@
-"""User accounts. Login, password hashing and email verification arrive in commit 3."""
+"""User accounts."""
 
 import enum
 from datetime import datetime
 
+from flask_login import UserMixin
 from sqlalchemy import Boolean, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from polyshield.extensions import db
-from polyshield.models.common import UTCDateTime, enum_column, utcnow
+from polyshield.models.common import UTCDateTime, as_utc, enum_column, utcnow
 
 
 class Role(enum.Enum):
@@ -15,7 +16,7 @@ class Role(enum.Enum):
     ADMIN = "admin"  # created with a command; sees all analyses, no quotas
 
 
-class User(db.Model):
+class User(UserMixin, db.Model):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -49,6 +50,18 @@ class User(db.Model):
     @property
     def is_admin(self) -> bool:
         return self.role == Role.ADMIN
+
+    def get_id(self) -> str:
+        """Value stored in the login cookie: "<user id>:<session version>".
+
+        Raising session_version (on password reset) makes every old cookie
+        point at a version that no longer matches, so those sessions end.
+        """
+        return f"{self.id}:{self.session_version}"
+
+    def is_locked(self, now: datetime | None = None) -> bool:
+        locked_until = as_utc(self.locked_until)
+        return locked_until is not None and locked_until > (now or utcnow())
 
     def __repr__(self) -> str:
         return f"<User {self.username}>"

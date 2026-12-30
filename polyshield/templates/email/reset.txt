@@ -1,0 +1,7 @@
+Hello {{ user.username }},
+
+Someone asked to reset the password of your Polyshield account. To choose a new password, open:
+
+{{ link }}
+
+The link works once, for {{ minutes }} minutes. If you did not ask for this, ignore this email; your password stays the same.

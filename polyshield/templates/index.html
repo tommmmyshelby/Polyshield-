@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+  {% if current_user.is_authenticated %}
+    <h1>Welcome, {{ current_user.username }}</h1>
+    {% if not current_user.is_verified %}
+      <div class="flash flash-warning">
+        Verify your email address before uploading files. Check your inbox for the link.
+        <form method="post" action="{{ url_for('auth.resend_verification') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="link">Send it again</button>
+        </form>
+      </div>
+    {% endif %}
+    <p class="muted">File upload and analysis results will appear here.</p>
+  {% else %}
+    <h1>Polyshield</h1>
+    <p>Detects polyglot files (files that are valid in more than one format at once), scores their risk,
+       and examines suspicious ones in an isolated sandbox.</p>
+    <p><a class="button" href="{{ url_for('auth.register') }}">Create an account</a>
+       <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  {% endif %}
+{% endblock %}

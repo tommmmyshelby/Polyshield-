@@ -1,0 +1,25 @@
+/* Minimal styling for now; the full interface design comes in the UI step. */
+:root { --fg: #1d1d1f; --muted: #6b6b70; --line: #d9d9de; --accent: #7a1f2b; --bg: #fafafa; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1.5rem;
+          border-bottom: 1px solid var(--line); background: #fff; }
+.topbar nav { display: flex; gap: 1rem; align-items: center; }
+.brand { font-weight: 600; color: var(--accent); text-decoration: none; }
+.container { max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; }
+.field { margin-bottom: 1rem; display: flex; flex-direction: column; gap: .25rem; }
+.field input { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.field input[aria-invalid="true"] { border-color: #b42318; }
+.error { color: #b42318; margin: 0; font-size: .9rem; }
+.button, input[type=submit] { background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+          padding: .55rem 1rem; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+.link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0;
+        text-decoration: underline; }
+.inline { display: inline; }
+.muted { color: var(--muted); }
+.small { font-size: .9rem; }
+.flash { padding: .75rem 1rem; border-radius: 8px; margin-bottom: 1rem; border: 1px solid var(--line); }
+.flash-success { background: #ecfdf3; border-color: #abefc6; }
+.flash-error { background: #fef3f2; border-color: #fecdca; }
+.flash-warning { background: #fffaeb; border-color: #fedf89; }

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Check your email{% endblock %}
+{% block content %}
+  <h1>Check your email</h1>
+  {% if reason == "register" %}
+    <p>If <strong>{{ email }}</strong> can be used for a new account, we have sent it a verification link.
+       Open it, then log in.</p>
+  {% else %}
+    <p>If an account exists for <strong>{{ email }}</strong>, we have sent it a password reset link.</p>
+  {% endif %}
+  <p><a href="{{ url_for('auth.login') }}">Go to log in</a></p>
+{% endblock %}

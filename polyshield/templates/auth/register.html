@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_form.html" import field %}
+{% block title %}Register{% endblock %}
+{% block content %}
+  <h1>Create an account</h1>
+  <form method="post" novalidate class="card">
+    {{ form.csrf_token }}
+    {{ field(form.email, "email") }}
+    {{ field(form.username, "username") }}
+    {{ field(form.password, "new-password") }}
+    {{ field(form.confirm, "new-password") }}
+    <p class="muted small">At least 10 characters. A few unrelated words make a strong, memorable password.</p>
+    {{ form.submit(class_="button") }}
+  </form>
+  <p>Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+{% endblock %}

@@ -1,11 +1,16 @@
 """Flask extensions, created once here and connected to the app in create_app().
 
-Keeping them in their own module lets models and other code import `db`
+Keeping them in their own module lets models and other code import them
 without importing the whole app (which would cause circular imports).
 """
 
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from flask_login import LoginManager
+from flask_mail import Mail
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
+from flask_wtf import CSRFProtect
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
 
@@ -26,3 +31,18 @@ class Base(DeclarativeBase):
 
 db = SQLAlchemy(model_class=Base)
 migrate = Migrate()
+
+# Login sessions
+login_manager = LoginManager()
+login_manager.login_view = "auth.login"
+login_manager.login_message = "Please log in to continue."
+login_manager.session_protection = "strong"
+
+# CSRF protection for every form and state-changing request
+csrf = CSRFProtect()
+
+# Rate limits are counted per client IP address and stored in Redis
+limiter = Limiter(key_func=get_remote_address)
+
+# Outgoing email (used only when MAIL_BACKEND = "smtp")
+mail = Mail()

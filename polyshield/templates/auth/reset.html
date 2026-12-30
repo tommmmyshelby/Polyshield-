@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_form.html" import field %}
+{% block title %}Set a new password{% endblock %}
+{% block content %}
+  <h1>Set a new password</h1>
+  <form method="post" novalidate class="card">
+    {{ form.csrf_token }}
+    {{ field(form.password, "new-password") }}
+    {{ field(form.confirm, "new-password") }}
+    {{ form.submit(class_="button") }}
+  </form>
+{% endblock %}

@@ -1,0 +1,7 @@
+Hello {{ user.username }},
+
+Please confirm your email address for Polyshield by opening this link:
+
+{{ link }}
+
+The link works for {{ hours }} hours. If you did not create this account, ignore this email.
