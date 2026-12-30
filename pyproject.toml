@@ -1,0 +1,41 @@
+[project]
+name = "polyshield"
+version = "0.1.0"
+description = "Polyshield: a polyglot file detector with ML risk assessment and selective sandboxing"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "Tom Shinjo Thomas" }]
+dependencies = [
+    "flask>=3.1",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["polyshield"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W: style, F: real bugs (unused names, undefined names), I: import order,
+# B: common bug patterns, S: security checks (bandit rules), UP: modern Python syntax
+select = ["E", "W", "F", "I", "B", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is how pytest works, so the "assert used" security rule is noise in tests
+"tests/*" = ["S101"]

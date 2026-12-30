@@ -1,0 +1,38 @@
+# Secrets - never commit
+.env
+*.pem
+*.key
+
+# Samples, datasets, models and quarantine live in ~/polyshield-data, but block
+# them here too in case anything is ever copied into the repo by mistake.
+quarantine/
+datasets/
+samples/
+*.zip
+*.iso
+*.bin
+*.exe
+*.dll
+*.pcap
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Local databases
+*.db
+*.sqlite3
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
