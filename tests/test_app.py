@@ -7,7 +7,7 @@ from polyshield.version import ENGINE_VERSION
 
 def test_app_uses_testing_config(app):
     assert app.config["TESTING"] is True
-    assert app.config["DATABASE_URL"].startswith("sqlite")
+    assert app.config["SECRET_KEY"] == "test-secret-key"
 
 
 def test_health_endpoint(client):
@@ -18,8 +18,10 @@ def test_health_endpoint(client):
     assert body["engine_version"] == ENGINE_VERSION
 
 
-def test_upload_limit_is_25_mb_by_default(app):
-    assert app.config["MAX_CONTENT_LENGTH"] == 25 * 1024 * 1024
+def test_default_upload_limits(app):
+    assert app.config["MAX_CONTENT_LENGTH"] == 50 * 1024 * 1024
+    assert app.config["DAILY_STATIC_QUOTA"] == 100
+    assert app.config["DAILY_SANDBOX_QUOTA"] == 15
 
 
 def test_session_cookie_is_hardened(app):

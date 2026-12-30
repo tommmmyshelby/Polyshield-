@@ -28,12 +28,20 @@ class BaseConfig:
     DATABASE_URL = os.environ.get(
         "DATABASE_URL", "postgresql+psycopg://polyshield@localhost/polyshield"
     )
+    SQLALCHEMY_DATABASE_URI = DATABASE_URL
+    # Check a pooled connection is still alive before using it (avoids errors
+    # after PostgreSQL restarts or drops idle connections).
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 
     # Upload rules
-    MAX_UPLOAD_MB = _env_int("MAX_UPLOAD_MB", 25)
+    MAX_UPLOAD_MB = _env_int("MAX_UPLOAD_MB", 50)
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * MB  # Flask rejects larger requests with 413
-    DAILY_UPLOAD_QUOTA = _env_int("DAILY_UPLOAD_QUOTA", 20)
+
+    # Daily limits per user (admins have none). Static analysis is cheap, so the
+    # limit is generous; sandbox runs are scarce (one guest VM), so it is tight.
+    DAILY_STATIC_QUOTA = _env_int("DAILY_STATIC_QUOTA", 100)
+    DAILY_SANDBOX_QUOTA = _env_int("DAILY_SANDBOX_QUOTA", 15)
 
     # Session cookie hardening
     SESSION_COOKIE_HTTPONLY = True
@@ -51,7 +59,11 @@ class DevelopmentConfig(BaseConfig):
 class TestingConfig(BaseConfig):
     TESTING = True
     SECRET_KEY = "test-secret-key"  # noqa: S105 - test only
-    DATABASE_URL = "sqlite:///:memory:"
+    # In-memory SQLite by default (fast, needs nothing installed). CI also runs
+    # the tests against a real PostgreSQL by setting TEST_DATABASE_URL.
+    DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or "sqlite:///:memory:"
+    SQLALCHEMY_DATABASE_URI = DATABASE_URL
+    SQLALCHEMY_ENGINE_OPTIONS = {}
 
 
 class ProductionConfig(BaseConfig):

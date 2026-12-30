@@ -7,6 +7,25 @@ on:
 jobs:
   test:
     runs-on: ubuntu-24.04
+
+    # A real PostgreSQL for the migration check and the database tests.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: polyshield
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: polyshield
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U polyshield"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      SECRET_KEY: ci-only-secret
+      DATABASE_URL: postgresql+psycopg://polyshield:ci-only-password@localhost/polyshield
+      TEST_DATABASE_URL: postgresql+psycopg://polyshield:ci-only-password@localhost/polyshield
+
     steps:
       - uses: actions/checkout@v4
 
@@ -22,5 +41,14 @@ jobs:
       - name: Format check (ruff)
         run: uv run ruff format --check .
 
-      - name: Tests (pytest)
+      - name: Migrations apply, match the models, and roll back
+        run: |
+          uv run flask --app wsgi db upgrade
+          uv run flask --app wsgi db check
+          uv run flask --app wsgi db downgrade base
+
+      - name: Tests on SQLite
+        run: TEST_DATABASE_URL= uv run pytest
+
+      - name: Tests on PostgreSQL
         run: uv run pytest
