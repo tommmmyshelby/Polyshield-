@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ analysis.public_id }}{% endblock %}
+{% block content %}
+  <h1>{{ analysis.public_id }}</h1>
+  <div class="card">
+    <dl class="facts">
+      <dt>File name (as uploaded)</dt><dd>{{ analysis.original_filename }}</dd>
+      <dt>Declared extension</dt><dd>{{ analysis.declared_ext or "none" }}</dd>
+      <dt>Declared MIME type</dt><dd>{{ analysis.declared_mime or "none" }}</dd>
+      <dt>Size</dt><dd>{{ "{:,}".format(analysis.sample.size) }} bytes</dd>
+      <dt>SHA-256</dt><dd class="mono">{{ analysis.sample.sha256 }}</dd>
+      <dt>Status</dt><dd>{{ analysis.status.value }}{% if analysis.current_stage %} ({{ analysis.current_stage }}){% endif %}</dd>
+      <dt>Verdict</dt><dd>{{ analysis.verdict.value if analysis.verdict else "not decided yet" }}</dd>
+      {% if analysis.reused_from_id %}
+        <dt>Results</dt><dd>Reused from an identical file analysed earlier with the same engine version.</dd>
+      {% endif %}
+    </dl>
+  </div>
+  <p class="muted small">The declared name and types come from your browser and are treated as claims to check,
+     not facts.</p>
+  <p><a href="{{ url_for('web.analyses_page') }}">All my analyses</a></p>
+{% endblock %}

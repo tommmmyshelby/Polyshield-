@@ -11,6 +11,8 @@
     <a class="brand" href="{{ url_for('web.index') }}">Polyshield</a>
     <nav>
       {% if current_user.is_authenticated %}
+        <a href="{{ url_for('web.upload') }}">Upload</a>
+        <a href="{{ url_for('web.analyses_page') }}">My analyses</a>
         <span class="muted">{{ current_user.username }}{% if current_user.is_admin %} (admin){% endif %}</span>
         <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

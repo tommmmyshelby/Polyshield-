@@ -44,6 +44,9 @@ class BaseConfig:
     MAX_UPLOAD_MB = _env_int("MAX_UPLOAD_MB", 50)
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * MB  # Flask rejects larger requests with 413
 
+    # Daily limits reset at midnight in this time zone.
+    TIMEZONE = os.environ.get("POLYSHIELD_TIMEZONE", "Asia/Kolkata")
+
     # Daily limits per user (admins have none). Static analysis is cheap, so the
     # limit is generous; sandbox runs are scarce (one guest VM), so it is tight.
     DAILY_STATIC_QUOTA = _env_int("DAILY_STATIC_QUOTA", 100)

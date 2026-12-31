@@ -4,7 +4,7 @@ import enum
 import re
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from polyshield.extensions import db
@@ -36,6 +36,8 @@ class StageStatus(enum.Enum):
 
 class Analysis(db.Model):
     __tablename__ = "analyses"
+    # Speeds up "how many analyses did this user start today?" (quota checks).
+    __table_args__ = (Index("ix_analyses_user_created", "user_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -53,6 +55,11 @@ class Analysis(db.Model):
     verdict: Mapped[Verdict | None] = mapped_column(enum_column(Verdict), default=None)
     error: Mapped[str | None] = mapped_column(Text, default=None)
     engine_version: Mapped[str] = mapped_column(String(32))
+    # Set when results were copied from an earlier analysis of identical content
+    # made with the same engine version, instead of analysing it again.
+    reused_from_id: Mapped[int | None] = mapped_column(
+        ForeignKey("analyses.id", ondelete="SET NULL"), default=None
+    )
 
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)

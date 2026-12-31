@@ -23,3 +23,9 @@ body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: var(--fg); backgr
 .flash-success { background: #ecfdf3; border-color: #abefc6; }
 .flash-error { background: #fef3f2; border-color: #fecdca; }
 .flash-warning { background: #fffaeb; border-color: #fedf89; }
+.table { width: 100%; border-collapse: collapse; background: #fff; }
+.table th, .table td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.mono { font-family: ui-monospace, monospace; font-size: .9rem; }

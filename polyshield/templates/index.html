@@ -12,7 +12,8 @@
         </form>
       </div>
     {% endif %}
-    <p class="muted">File upload and analysis results will appear here.</p>
+    <p><a class="button" href="{{ url_for('web.upload') }}">Analyse a file</a>
+       <a href="{{ url_for('web.analyses_page') }}">My analyses</a></p>
   {% else %}
     <h1>Polyshield</h1>
     <p>Detects polyglot files (files that are valid in more than one format at once), scores their risk,

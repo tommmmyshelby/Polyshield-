@@ -10,8 +10,9 @@ STRONG_PASSWORD = "violet-harbour-tractor-58"
 
 
 @pytest.fixture
-def app():
+def app(tmp_path):
     app = create_app("testing")
+    app.config["QUARANTINE_DIR"] = tmp_path / "quarantine"  # a fresh, empty quarantine per test
     with app.app_context():
         _db.create_all()  # fresh database for every test
         yield app
@@ -54,3 +55,11 @@ def login(client):
         return client.post("/auth/login", data={"email": email, "password": password}, **kwargs)
 
     return _login
+
+
+@pytest.fixture
+def verified_user(make_user, login):
+    """A verified analyst who is already logged in."""
+    user = make_user(is_verified=True)
+    login()
+    return user

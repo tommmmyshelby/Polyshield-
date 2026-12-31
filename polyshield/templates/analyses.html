@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}My analyses{% endblock %}
+{% block content %}
+  <h1>My analyses</h1>
+  <p><a class="button" href="{{ url_for('web.upload') }}">Analyse a new file</a></p>
+  {% if pagination.items %}
+    <table class="table">
+      <thead><tr><th>ID</th><th>File</th><th>Status</th><th>Verdict</th><th>Uploaded (UTC)</th></tr></thead>
+      <tbody>
+      {% for a in pagination.items %}
+        <tr>
+          <td><a href="{{ url_for('web.analysis_page', public_id=a.public_id) }}">{{ a.public_id }}</a></td>
+          <td>{{ a.original_filename }}</td>
+          <td>{{ a.status.value }}</td>
+          <td>{{ a.verdict.value if a.verdict else "—" }}</td>
+          <td>{{ a.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p>
+      {% if pagination.has_prev %}<a href="{{ url_for('web.analyses_page', page=pagination.prev_num) }}">Newer</a>{% endif %}
+      {% if pagination.has_next %}<a href="{{ url_for('web.analyses_page', page=pagination.next_num) }}">Older</a>{% endif %}
+    </p>
+  {% else %}
+    <p class="muted">No analyses yet.</p>
+  {% endif %}
+{% endblock %}

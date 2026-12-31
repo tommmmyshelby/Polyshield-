@@ -12,6 +12,8 @@ def verified_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
         if not current_user.is_authenticated:
+            if request.path.startswith("/api/"):
+                abort(401)
             return redirect(url_for("auth.login", next=request.path))
         if not current_user.is_verified:
             if request.path.startswith("/api/"):

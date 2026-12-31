@@ -10,7 +10,16 @@ Security rules applied throughout:
 
 from datetime import timedelta
 
-from flask import current_app, flash, redirect, render_template, request, session, url_for
+from flask import (
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask_login import current_user, login_required, login_user, logout_user
 
 from polyshield.auth import auth_bp
@@ -51,6 +60,15 @@ def load_user(session_id: str):
     if user is None or user.session_version != int(version):
         return None  # password was reset since this session started
     return user
+
+
+@login_manager.unauthorized_handler
+def unauthorized():
+    """Not logged in: API callers get 401, browsers go to the login page."""
+    if request.path.startswith("/api/"):
+        abort(401)
+    flash(login_manager.login_message, "warning")
+    return redirect(url_for("auth.login", next=request.path))
 
 
 # --------------------------------------------------------------------------

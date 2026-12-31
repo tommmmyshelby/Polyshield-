@@ -52,6 +52,7 @@ def _register_error_handlers(app: Flask) -> None:
 
     messages = {
         400: "The request could not be understood.",
+        401: "Please log in first.",
         403: "You do not have permission to do that.",
         404: "That page does not exist.",
         413: "That file is too large.",

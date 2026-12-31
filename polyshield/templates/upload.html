@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Upload{% endblock %}
+{% block content %}
+  <h1>Analyse a file</h1>
+  <form method="post" enctype="multipart/form-data" class="card">
+    {{ form.csrf_token }}
+    <div class="field">
+      {{ form.file.label }}
+      {{ form.file() }}
+      {% for error in form.file.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    </div>
+    <p class="muted small">
+      Up to {{ config.MAX_UPLOAD_MB }} MB.
+      {% if quota.limit is none %}No daily limit (admin).
+      {% else %}{{ quota.remaining }} of {{ quota.limit }} analyses left today (resets at midnight IST).{% endif %}
+    </p>
+    <button type="submit" class="button">Upload and analyse</button>
+  </form>
+  <p class="muted small">The file is stored in quarantine under its SHA-256 hash and is never opened on this server
+     outside the isolated analysis process.</p>
+{% endblock %}

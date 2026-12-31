@@ -383,6 +383,7 @@ dependencies = [
     { name = "flask-wtf" },
     { name = "psycopg", extra = ["binary"] },
     { name = "python-dotenv" },
+    { name = "tzdata" },
     { name = "zxcvbn" },
 ]
 
@@ -405,6 +406,7 @@ requires-dist = [
     { name = "flask-wtf", specifier = ">=1.3.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.11" },
     { name = "python-dotenv", specifier = ">=1.0" },
+    { name = "tzdata", specifier = ">=2026.6" },
     { name = "zxcvbn", specifier = ">=4.5.0" },
 ]
 
