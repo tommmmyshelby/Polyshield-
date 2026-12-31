@@ -10,7 +10,10 @@ def test_app_uses_testing_config(app):
     assert app.config["SECRET_KEY"] == "test-secret-key"
 
 
-def test_health_endpoint(client):
+def test_health_endpoint(client, monkeypatch):
+    from polyshield import health
+
+    monkeypatch.setattr(health, "check_redis", lambda: {"ok": True})  # no Redis needed for tests
     response = client.get("/api/health")
     assert response.status_code == 200
     body = response.get_json()

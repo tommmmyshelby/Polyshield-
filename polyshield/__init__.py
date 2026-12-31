@@ -2,16 +2,27 @@
 
 create_app() is the "app factory": it builds a fresh Flask app each time it is
 called. Tests call it with the testing config; wsgi.py calls it for real runs.
+
+Imports are kept inside the functions on purpose: the isolated analysis child
+process imports modules from this package, and it should not load Flask, the
+database layer or any other web machinery it does not need.
 """
 
-from flask import Flask, jsonify, render_template, request
-from flask_wtf.csrf import CSRFError
+from __future__ import annotations
 
-from polyshield.config import get_config
-from polyshield.extensions import csrf, db, limiter, login_manager, mail, migrate
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from flask import Flask
 
 
 def create_app(config_name: str | None = None) -> Flask:
+    from flask import Flask
+
+    from polyshield.config import get_config
+    from polyshield.extensions import csrf, db, limiter, login_manager, mail, migrate
+    from polyshield.pipeline.celery_app import celery_init_app
+
     config = get_config(config_name)
     if hasattr(config, "validate"):
         config.validate()
@@ -27,6 +38,8 @@ def create_app(config_name: str | None = None) -> Flask:
     limiter.init_app(app)
     mail.init_app(app)
     from polyshield import models  # noqa: F401 - registers the tables with SQLAlchemy
+
+    celery_init_app(app)
 
     # Blueprints: each area of the app registers its own routes.
     from polyshield.api import api_bp
@@ -49,6 +62,8 @@ def create_app(config_name: str | None = None) -> Flask:
 
 def _register_error_handlers(app: Flask) -> None:
     """Friendly pages for common errors; JSON for API requests."""
+    from flask import jsonify, render_template, request
+    from flask_wtf.csrf import CSRFError
 
     messages = {
         400: "The request could not be understood.",

@@ -120,12 +120,13 @@ def test_upload_requires_verified_email(client, make_user, login):
     assert "Verify your email" in response.get_json()["error"]
 
 
-def test_upload_creates_queued_analysis(app, client, db, verified_user):
+def test_upload_creates_and_runs_analysis(app, client, db, verified_user):
     response = upload(client, filename="../holiday photo.jpg")
     assert response.status_code == 202
     body = response.get_json()
     assert body["id"] == "PS-000001"
-    assert body["status"] == "queued"
+    # In tests, jobs run immediately, so the analysis has already been through the pipeline.
+    assert body["status"] == "completed"
     assert body["filename"] == "holiday photo.jpg"
     assert body["sha256"] == hashlib.sha256(JPEG_BYTES).hexdigest()
     assert body["quota"]["used"] == 1
@@ -264,14 +265,16 @@ def test_identical_file_reuses_completed_results(client, db, verified_user):
     assert body["verdict"] == "benign_candidate"
     detail = client.get(body["url"]).get_json()
     assert detail["reused_from"] == "PS-000001"
-    assert detail["stages"][0]["result"] == {"formats": ["JPEG"]}
+    stages = {stage["stage"]: stage for stage in detail["stages"]}
+    assert stages["static"]["result"] == {"formats": ["JPEG"]}
 
 
 def test_results_from_an_older_engine_are_not_reused(client, db, verified_user):
     upload(client)
     complete(db, db.session.get(Analysis, 1), engine_version="0.0.1-old")
     body = upload(client).get_json()
-    assert body["status"] == "queued"
+    detail = client.get(body["url"]).get_json()
+    assert detail["reused_from"] is None  # analysed again instead
 
 
 # --- Web pages --------------------------------------------------------------------

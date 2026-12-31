@@ -86,6 +86,7 @@ def submit_file(user: User, upload: FileStorage) -> Analysis:
         from polyshield.pipeline.dispatch import enqueue_analysis
 
         enqueue_analysis(analysis.id)
+        db.session.refresh(analysis)  # show the current status (a worker may already be on it)
     return analysis
 
 

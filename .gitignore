@@ -36,3 +36,10 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Celery beat schedule state
+celerybeat-schedule*
+
+# Redis data files, in case redis-server is ever started inside the repo
+appendonlydir/
+dump.rdb

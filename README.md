@@ -21,8 +21,14 @@ uv sync                      # create .venv and install dependencies
 cp .env.example .env         # then edit SECRET_KEY etc.
 uv run pytest                # run tests
 uv run ruff check .          # lint
+uv run flask --app wsgi db upgrade  # create/update the database tables
 uv run flask --app wsgi run  # start the web app at http://127.0.0.1:5000
+
+# in a second terminal: the background worker plus the 5-minute stuck-job checker
+uv run celery -A celery_worker worker -B -Q static --loglevel=info
 ```
+
+Services needed: PostgreSQL and Redis (with `appendonly yes` so queued jobs survive restarts).
 
 Samples, datasets and the quarantine live in `~/polyshield-data/`, never inside this repository.
 

@@ -72,6 +72,39 @@ class BaseConfig:
     RATELIMIT_IN_MEMORY_FALLBACK_ENABLED = True
     RATELIMIT_SWALLOW_ERRORS = True
 
+    # Background jobs (Celery, with Redis as the queue)
+    CELERY = {
+        "broker_url": REDIS_URL,
+        "task_ignore_result": True,  # results are saved in PostgreSQL, not in Redis
+        "task_acks_late": True,  # a job leaves the queue only after it has finished...
+        "task_reject_on_worker_lost": True,  # ...so a crashed worker's job is redelivered
+        "worker_prefetch_multiplier": 1,  # a busy worker does not hoard waiting jobs
+        "task_soft_time_limit": 540,  # seconds: the task is asked to stop
+        "task_time_limit": 600,  # seconds: the task is killed
+        # Redelivery wait for unfinished jobs; must be longer than task_time_limit.
+        "broker_transport_options": {"visibility_timeout": 3600},
+        "task_default_queue": "static",
+        "broker_connection_retry_on_startup": True,
+        "timezone": "UTC",
+        "beat_schedule": {
+            "reap-stuck-analyses": {
+                "task": "polyshield.reap_stuck_analyses",
+                "schedule": 300.0,  # every 5 minutes
+            }
+        },
+    }
+
+    # Isolated stage runner: limits for the child process that reads sample files
+    ISOLATION_MEMORY_MB = _env_int("ISOLATION_MEMORY_MB", 1024)
+    ISOLATION_CPU_SECONDS = _env_int("ISOLATION_CPU_SECONDS", 60)
+    ISOLATION_WALL_SECONDS = _env_int("ISOLATION_WALL_SECONDS", 90)
+    ISOLATION_MAX_OUTPUT_MB = 5
+
+    # Stuck-job checker (runs every 5 minutes)
+    STUCK_RUNNING_MINUTES = 20  # "running" longer than this: marked failed
+    REQUEUE_AFTER_MINUTES = 30  # "queued" longer than this: handed to the workers again
+    QUEUED_GIVE_UP_HOURS = 6  # "queued" longer than this: marked failed
+
     # Email. "console" prints emails in the terminal (development);
     # "smtp" sends real email using the MAIL_* settings (demo/production).
     MAIL_BACKEND = os.environ.get("MAIL_BACKEND", "console")
@@ -103,6 +136,8 @@ class TestingConfig(BaseConfig):
     RATELIMIT_ENABLED = False  # individual tests switch it back on to test limits
     RATELIMIT_STORAGE_URI = "memory://"
     MAIL_BACKEND = "memory"  # emails are collected in a list the tests can read
+    # Run background jobs immediately inside the test, with no Redis or worker needed.
+    CELERY = {**BaseConfig.CELERY, "task_always_eager": True, "task_eager_propagates": True}
 
 
 class ProductionConfig(BaseConfig):

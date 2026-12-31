@@ -23,7 +23,19 @@ MAX_PER_PAGE = 100
 
 @api_bp.get("/health")
 def health():
-    return jsonify(status="ok", app_version=APP_VERSION, engine_version=ENGINE_VERSION)
+    """Overall status for everyone; the details of each service only for admins."""
+    from polyshield.health import run_checks
+
+    checks = run_checks()
+    healthy = all(check["ok"] for check in checks.values())
+    body = {
+        "status": "ok" if healthy else "degraded",
+        "app_version": APP_VERSION,
+        "engine_version": ENGINE_VERSION,
+    }
+    if current_user.is_authenticated and current_user.is_admin:
+        body["checks"] = checks
+    return jsonify(body), 200 if healthy else 503
 
 
 # --------------------------------------------------------------------------

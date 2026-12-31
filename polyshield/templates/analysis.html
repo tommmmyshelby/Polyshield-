@@ -1,5 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ analysis.public_id }}{% endblock %}
+{% block head %}
+  {% if analysis.status.value in ("queued", "running") %}
+    {# Reload every 3 seconds until the analysis finishes (live updates come with the UI step). #}
+    <meta http-equiv="refresh" content="3">
+  {% endif %}
+{% endblock %}
 {% block content %}
   <h1>{{ analysis.public_id }}</h1>
   <div class="card">
@@ -14,8 +20,38 @@
       {% if analysis.reused_from_id %}
         <dt>Results</dt><dd>Reused from an identical file analysed earlier with the same engine version.</dd>
       {% endif %}
+      {% if analysis.error %}<dt>Error</dt><dd class="error">{{ analysis.error }}</dd>{% endif %}
     </dl>
   </div>
+
+  <h2>Stages</h2>
+  {% if analysis.stages %}
+    <table class="table">
+      <thead><tr><th>Stage</th><th>Status</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for stage in analysis.stages %}
+        <tr>
+          <td>{{ stage.stage }}</td>
+          <td>{{ stage.status.value }}</td>
+          <td>
+            {% if stage.error %}<span class="error">{{ stage.error }}</span>
+            {% elif stage.result %}
+              {% for key, value in stage.result.items() %}
+                <div><span class="muted">{{ key }}:</span> <span class="mono">{{ value }}</span></div>
+              {% endfor %}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">Waiting for a worker to start.</p>
+  {% endif %}
+  {% if analysis.verdict and analysis.verdict.value == "undetermined" %}
+    <p class="muted small">Verdict "undetermined": the detection stages (static analysis, polyglot check,
+       risk scoring) are added in the next build steps.</p>
+  {% endif %}
   <p class="muted small">The declared name and types come from your browser and are treated as claims to check,
      not facts.</p>
   <p><a href="{{ url_for('web.analyses_page') }}">All my analyses</a></p>

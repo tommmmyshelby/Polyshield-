@@ -1,11 +1,20 @@
 """Handing an analysis to the background workers.
 
-Commit 4 only records that the analysis is waiting. Commit 5 replaces this
-with a Celery task, so the upload code does not need to change.
+The job carries only the analysis id; the worker reads everything else from
+the database and the quarantine. If Redis is unreachable the upload still
+succeeds: the analysis stays QUEUED and the stuck-job checker hands it to the
+workers again later.
 """
 
-from flask import current_app
+import logging
+
+log = logging.getLogger(__name__)
 
 
 def enqueue_analysis(analysis_id: int) -> None:
-    current_app.logger.info("Analysis %s is queued (workers arrive in commit 5).", analysis_id)
+    from polyshield.pipeline.tasks import run_analysis
+
+    try:
+        run_analysis.apply_async(args=[analysis_id], queue="static")
+    except Exception:
+        log.exception("Could not queue analysis %s; the stuck-job checker will retry.", analysis_id)
