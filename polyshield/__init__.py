@@ -27,6 +27,12 @@ def create_app(config_name: str | None = None) -> Flask:
     if hasattr(config, "validate"):
         config.validate()
 
+    # Load formats.yaml now, so a mistake in it stops the app from starting
+    # instead of producing wrong analysis results later.
+    from polyshield.registry import load_registry
+
+    load_registry()
+
     app = Flask(__name__)
     app.config.from_object(config)
 

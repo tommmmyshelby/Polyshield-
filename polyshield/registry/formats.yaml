@@ -1,0 +1,160 @@
+# Polyshield format registry: everything the engine knows about each format.
+#
+# Every analysis stage reads this one file: the signature scanner, the
+# structure locators, the parser validators, the polyglot rules and (later)
+# the sandbox profile selector. Supporting a new format = adding an entry.
+#
+# Fields
+#   id               short unique name used everywhere in Polyshield
+#   name             human-readable name (shown in reports)
+#   family           broad group: document, image, archive, executable
+#   extensions       file extensions that claim this format (lower case)
+#   mimes            MIME types that claim this format
+#   built_on         another format this one is built on by design
+#                    (DOCX is a ZIP, so a DOCX that opens as ZIP is NOT a polyglot)
+#   zip_markers      for ZIP-based formats: member names that identify them
+#   signatures       byte patterns ("magic bytes"), each with:
+#       hex | ascii    the bytes, written as hex ("FF D8 FF") or text ("%PDF-")
+#       role           header (marks the start), trailer (marks the end) or
+#                      structure (appears inside the format)
+#       where          where a real parser accepts this pattern:
+#                        start     only at byte 0
+#                        within N  anywhere in the first N bytes
+#                        anywhere  at any position
+#       scan_elsewhere also report this pattern when found outside its valid
+#                      position (useful evidence of embedded data). Must be
+#                      false for patterns shorter than 4 bytes, which occur by
+#                      chance far too often.
+#   locator          code that finds where the structure starts and ends (step 2, commit 3)
+#   parser           independent parser that validates the format (step 2, commit 4)
+#   sandbox_profile  application environment used in the sandbox (build step 4)
+
+version: 1
+
+formats:
+  - id: pdf
+    name: PDF document
+    family: document
+    extensions: [.pdf]
+    mimes: [application/pdf]
+    signatures:
+      # PDF readers accept the header anywhere in the first 1024 bytes, which
+      # lets another format occupy the start of the file (a classic polyglot trick).
+      - {ascii: "%PDF-", role: header, where: {within: 1024}, scan_elsewhere: true}
+      - {ascii: "%%EOF", role: trailer, where: anywhere}
+    locator: pdf
+    parser: pikepdf
+    sandbox_profile: pdf_reader
+
+  - id: jpeg
+    name: JPEG image
+    family: image
+    extensions: [.jpg, .jpeg, .jpe, .jfif]
+    mimes: [image/jpeg, image/pjpeg]
+    signatures:
+      - {hex: "FF D8 FF", role: header, where: start, scan_elsewhere: false}
+    locator: jpeg
+    parser: pillow
+    sandbox_profile: image_viewer
+
+  - id: png
+    name: PNG image
+    family: image
+    extensions: [.png]
+    mimes: [image/png]
+    signatures:
+      - {hex: "89 50 4E 47 0D 0A 1A 0A", role: header, where: start, scan_elsewhere: true}
+      # IEND chunk type + its fixed CRC: the last 8 bytes of every PNG
+      - {hex: "49 45 4E 44 AE 42 60 82", role: trailer, where: anywhere}
+    locator: png
+    parser: pillow
+    sandbox_profile: image_viewer
+
+  - id: gif
+    name: GIF image
+    family: image
+    extensions: [.gif]
+    mimes: [image/gif]
+    signatures:
+      - {ascii: "GIF87a", role: header, where: start, scan_elsewhere: true}
+      - {ascii: "GIF89a", role: header, where: start, scan_elsewhere: true}
+    locator: gif
+    parser: pillow
+    sandbox_profile: image_viewer
+
+  - id: zip
+    name: ZIP archive
+    family: archive
+    extensions: [.zip]
+    mimes: [application/zip, application/x-zip-compressed]
+    signatures:
+      # ZIP readers start from the END of the file (the end-of-central-directory
+      # record) and follow offsets backwards, so a ZIP can sit after other data.
+      - {hex: "50 4B 03 04", role: header, where: anywhere}      # local file header
+      - {hex: "50 4B 01 02", role: structure, where: anywhere}   # central directory entry
+      - {hex: "50 4B 05 06", role: trailer, where: anywhere}     # end of central directory
+    locator: zip
+    parser: zipfile
+    sandbox_profile: archive_inspector
+
+  - id: pe
+    name: Windows executable (PE)
+    family: executable
+    extensions: [.exe, .dll, .sys, .scr, .cpl, .ocx, .efi]
+    mimes: [application/vnd.microsoft.portable-executable, application/x-msdownload,
+            application/x-dosexec]
+    signatures:
+      # "MZ" is only 2 bytes, so it is checked at byte 0 only; the locator then
+      # follows the header to the "PE\0\0" signature to confirm it.
+      - {ascii: "MZ", role: header, where: start, scan_elsewhere: false}
+    locator: pe
+    parser: pefile
+    sandbox_profile: executable
+
+  # --- Formats built on ZIP by design (not polyglots when they open as ZIP) ---
+
+  - id: ooxml
+    name: Microsoft Office document (DOCX/XLSX/PPTX)
+    family: document
+    extensions: [.docx, .xlsx, .pptx, .docm, .xlsm, .pptm]
+    mimes:
+      - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      - application/vnd.openxmlformats-officedocument.presentationml.presentation
+    built_on: zip
+    zip_markers: ["[Content_Types].xml"]
+
+  - id: odf
+    name: OpenDocument file (ODT/ODS/ODP)
+    family: document
+    extensions: [.odt, .ods, .odp]
+    mimes:
+      - application/vnd.oasis.opendocument.text
+      - application/vnd.oasis.opendocument.spreadsheet
+      - application/vnd.oasis.opendocument.presentation
+    built_on: zip
+    zip_markers: [mimetype, META-INF/manifest.xml]
+
+  - id: epub
+    name: EPUB e-book
+    family: document
+    extensions: [.epub]
+    mimes: [application/epub+zip]
+    built_on: zip
+    zip_markers: [mimetype, META-INF/container.xml]
+
+  - id: jar
+    name: Java archive (JAR)
+    family: executable
+    extensions: [.jar]
+    mimes: [application/java-archive]
+    built_on: zip
+    zip_markers: [META-INF/MANIFEST.MF]
+
+  - id: apk
+    name: Android app (APK)
+    family: executable
+    extensions: [.apk]
+    mimes: [application/vnd.android.package-archive]
+    built_on: zip
+    zip_markers: [AndroidManifest.xml]
