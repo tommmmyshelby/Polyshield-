@@ -1,5 +1,4 @@
 import io
-import os
 import zipfile
 
 import pytest
@@ -139,7 +138,9 @@ def test_two_parsers_accept_a_polyglot(tmp_path, front, back, ext):
 
 
 def test_pdf_far_behind_junk_opens_only_after_repair(tmp_path):
-    result = pipeline(tmp_path, os.urandom(3000) + samples.pdf(), ".pdf", "application/pdf")
+    result = pipeline(
+        tmp_path, samples.random_bytes(3000) + samples.pdf(), ".pdf", "application/pdf"
+    )
     assert result["accepted"] == ["pdf"] and result["accepted_clean"] == []
     assert "opens_only_with_repairs" in codes(result)
     assert result["embedded"][0]["accepted"]  # the PDF itself is fine when cut out

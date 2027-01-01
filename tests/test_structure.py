@@ -1,10 +1,9 @@
 import io
-import os
 import time
 
 import pytest
 
-from polyshield.engine.entropy import profile, shannon
+from polyshield.engine.entropy import WINDOW, profile, shannon
 from polyshield.engine.locators import locate_jpeg, locate_pe, locate_png, locate_zip
 from polyshield.engine.structure import analyse_file, analyse_structure
 from tests import samples
@@ -26,14 +25,15 @@ def test_entropy_of_known_data():
     assert shannon(b"\x00" * 1000) == 0
     assert shannon(bytes(range(256)) * 16) == pytest.approx(8.0)
     assert 3.5 < shannon(b"the quick brown fox jumps over the lazy dog " * 50) < 5
-    assert shannon(os.urandom(100_000)) > 7.9
+    assert shannon(samples.random_bytes(100_000)) > 7.9
 
 
 def test_entropy_jump_is_found():
-    text = b"plain readable text, nothing hidden here. " * 1000  # about 42 KB
-    result = profile(text + os.urandom(16_384) + text)
-    assert len(result["jumps"]) == 2
-    assert result["jumps"][0]["to"] > 7.5
+    # Sizes are whole 4 KB windows, so no window is half text and half random.
+    text = (b"plain readable text, nothing hidden here. " * 1000)[: 10 * WINDOW]
+    result = profile(text + samples.random_bytes(4 * WINDOW) + text)
+    assert [jump["offset"] for jump in result["jumps"]] == [10 * WINDOW, 14 * WINDOW]
+    assert result["jumps"][0]["to"] > 7.9
 
 
 # --- Each format maps as one complete structure -------------------------------------
@@ -78,7 +78,7 @@ def test_zip_behind_a_jpeg_is_mapped_as_a_second_structure():
 
 
 def test_junk_after_a_picture_is_appended_data():
-    result = analyse_structure(samples.jpeg() + os.urandom(3000))
+    result = analyse_structure(samples.jpeg() + samples.random_bytes(3000))
     assert kinds(result)[-1] == ("appended", [])
     finding = result["findings"][0]
     assert finding["code"] == "appended_data"
@@ -87,7 +87,7 @@ def test_junk_after_a_picture_is_appended_data():
 
 
 def test_data_before_a_pdf_is_prepended():
-    result = analyse_structure(os.urandom(300) + samples.pdf())
+    result = analyse_structure(samples.random_bytes(300) + samples.pdf())
     assert kinds(result)[0] == ("prepended", [])
     assert codes(result) == ["prepended_data"]
 
@@ -139,7 +139,7 @@ def test_cut_off_jpeg_is_incomplete_not_an_error():
 )
 def test_malformed_structures_never_crash(data):
     analyse_structure(data)
-    analyse_structure(data + os.urandom(500))
+    analyse_structure(data + samples.random_bytes(500))
 
 
 def test_locators_ignore_data_that_is_not_theirs():
@@ -151,7 +151,7 @@ def test_locators_ignore_data_that_is_not_theirs():
 
 def test_random_bytes_are_mapped_quickly(tmp_path):
     path = tmp_path / "big.bin"
-    path.write_bytes(samples.jpeg() + os.urandom(50 * 1024 * 1024))
+    path.write_bytes(samples.jpeg() + samples.random_bytes(50 * 1024 * 1024))
     started = time.perf_counter()
     result = analyse_file(path)
     assert time.perf_counter() - started < 15

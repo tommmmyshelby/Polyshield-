@@ -5,6 +5,7 @@ files and never touches real malware.
 """
 
 import io
+import random
 import struct
 import zipfile
 
@@ -114,3 +115,12 @@ def pe() -> bytes:
     headers = headers.ljust(file_alignment, b"\x00")
     code = b"\xc3".ljust(file_alignment, b"\x00")  # ret
     return headers + code
+
+
+def random_bytes(size: int, seed: int = 1234) -> bytes:
+    """Random-looking bytes that are the same on every run (a fixed seed).
+
+    Tests must give the same result every time; truly random data
+    (os.urandom) can make a borderline check pass on one run and fail on the next.
+    """
+    return random.Random(seed).randbytes(size)  # noqa: S311 - test data, not security
