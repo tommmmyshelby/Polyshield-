@@ -5,7 +5,7 @@ default), so limits reset at 00:00 IST. Admins have no limits.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from flask import current_app
@@ -31,10 +31,15 @@ class QuotaStatus:
 
 
 def _day_window(now: datetime) -> tuple[datetime, datetime]:
+    """Today's midnight-to-midnight window in the app time zone, expressed in UTC.
+
+    Converting to UTC matters: stored times are UTC, and some databases
+    (SQLite) compare times as plain text without converting time zones.
+    """
     zone = ZoneInfo(current_app.config["TIMEZONE"])
     local_now = now.astimezone(zone)
     start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
-    return start, start + timedelta(days=1)
+    return start.astimezone(UTC), (start + timedelta(days=1)).astimezone(UTC)
 
 
 def static_quota(user: User, now: datetime | None = None) -> QuotaStatus:

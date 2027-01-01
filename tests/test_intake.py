@@ -214,6 +214,24 @@ def test_admins_have_no_quota(app, client, make_user, login):
     assert upload(client, content=b"two").status_code == 202
 
 
+def test_quota_counts_correctly_just_after_midnight_ist(db, verified_user):
+    # Regression test: at 00:20 IST (18:50 UTC the previous day), an upload made a
+    # minute earlier must count towards today. This once failed on SQLite, which
+    # compared the IST midnight with UTC times as plain text.
+    moment = datetime(2027, 1, 1, 18, 50, tzinfo=UTC)  # 00:20 IST on 2 January
+    db.session.add(
+        Analysis(
+            user_id=verified_user.id,
+            sample=Sample(sha256="b" * 64, size=1, stored_path="x"),
+            original_filename="x",
+            engine_version=ENGINE_VERSION,
+            created_at=moment - timedelta(minutes=1),
+        )
+    )
+    db.session.commit()
+    assert static_quota(verified_user, now=moment).used == 1
+
+
 def test_quota_day_resets_at_midnight_ist(app, db, verified_user):
     # 18:29 UTC = 23:59 IST; 18:31 UTC = 00:01 IST the next day.
     before_midnight = datetime(2026, 12, 31, 18, 29, tzinfo=UTC)

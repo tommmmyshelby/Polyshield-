@@ -95,6 +95,46 @@
     {% endfor %}
   {% endif %}
 
+  {% set checks = (analysis.stages | selectattr("stage", "equalto", "validate") | first) %}
+  {% if checks and checks.result %}
+    {% set v = checks.result %}
+    <h2>Parser checks</h2>
+    <p class="muted small">Real, independent parsers are given the whole file, exactly as uploaded.
+       Each one either opens it or refuses it.</p>
+    <table class="table">
+      <thead><tr><th>Format</th><th>Parser</th><th>Result</th><th>Why it was checked</th></tr></thead>
+      <tbody>
+      {% for fmt, r in v.whole_file.items() %}
+        <tr>
+          <td>{{ fmt | upper }}</td>
+          <td class="mono">{{ r.parser }}</td>
+          <td>
+            {% if r.accepted and r.clean %}<strong>opens</strong>
+            {% elif r.accepted %}<strong>opens, not cleanly</strong>
+            {% else %}refuses{% endif %}
+            {% if r.details.width %}<span class="muted">· {{ r.details.width }}×{{ r.details.height }}</span>{% endif %}
+            {% if r.details.pages %}<span class="muted">· {{ r.details.pages }} page(s)</span>{% endif %}
+            {% if r.details.entries is defined %}<span class="muted">· {{ r.details.entries }} file(s)</span>{% endif %}
+            {% if r.details.kind %}<span class="muted">· {{ r.details.kind }}</span>{% endif %}
+            {% if r.errors %}<div class="muted small">{{ r.errors[0] }}</div>{% endif %}
+          </td>
+          <td class="muted small">{{ v.checked[fmt] | join(", ") }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if v.carved %}
+      <p class="small"><strong>Parts checked on their own:</strong>
+        {% for c in v.carved %}{{ c.format | upper }} (bytes {{ "{:,}".format(c.start) }}–{{ "{:,}".format(c.end - 1) }}):
+          {{ "valid" if c.accepted else "not valid" }}{% if not loop.last %}; {% endif %}{% endfor %}</p>
+    {% endif %}
+    {% for f in v.findings %}
+      <div class="flash {{ 'flash-error' if f.severity == 'high' else 'flash-warning' if f.severity in ('medium', 'low') else '' }}">
+        <strong>{{ f.severity | capitalize }}:</strong> {{ f.message }}
+      </div>
+    {% endfor %}
+  {% endif %}
+
   <h2>Stages</h2>
   {% if analysis.stages %}
     <table class="table">
@@ -110,6 +150,8 @@
               <span class="muted">see Identity above</span>
             {% elif stage.stage == "static" %}
               <span class="muted">see File map above</span>
+            {% elif stage.stage == "validate" %}
+              <span class="muted">see Parser checks above</span>
             {% elif stage.result %}
               {% for key, value in stage.result.items() %}
                 <div><span class="muted">{{ key }}:</span> <span class="mono">{{ value }}</span></div>

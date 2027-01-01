@@ -63,9 +63,11 @@ def run_analysis(analysis_id: int, pipeline: list[Stage] | None = None) -> None:
         },
     }
 
+    previous: dict[str, dict] = {}  # results of earlier stages, given to later ones
     for stage in pipeline:
         record = _stage_record(analysis, stage.name)
         if record.status == StageStatus.COMPLETED and record.engine_version == ENGINE_VERSION:
+            previous[stage.name] = record.result or {}
             continue  # done in an earlier attempt: resume after it
 
         record.status = StageStatus.RUNNING
@@ -77,7 +79,9 @@ def run_analysis(analysis_id: int, pipeline: list[Stage] | None = None) -> None:
         db.session.commit()  # the progress page can now show this stage
 
         try:
-            result = _execute(stage, sample)
+            result = _execute(
+                stage, {**sample, "context": {**sample["context"], "previous": previous}}
+            )
         except StageFailed as exc:
             _fail(analysis, record, str(exc))
             return
@@ -90,6 +94,7 @@ def run_analysis(analysis_id: int, pipeline: list[Stage] | None = None) -> None:
         record.result = result
         record.finished_at = utcnow()
         db.session.commit()
+        previous[stage.name] = result
 
     analysis.status = AnalysisStatus.COMPLETED
     analysis.current_stage = None
