@@ -9,7 +9,8 @@
 #   name             human-readable name (shown in reports)
 #   family           broad group: document, image, archive, executable
 #   extensions       file extensions that claim this format (lower case)
-#   mimes            MIME types that claim this format
+#   mimes            MIME types that claim this format (also used to read libmagic's answer)
+#   magika_labels    the names Google's Magika detector uses for this format
 #   built_on         another format this one is built on by design
 #                    (DOCX is a ZIP, so a DOCX that opens as ZIP is NOT a polyglot)
 #   zip_markers      for ZIP-based formats: member names that identify them
@@ -35,6 +36,7 @@ formats:
   - id: pdf
     name: PDF document
     family: document
+    magika_labels: [pdf]
     extensions: [.pdf]
     mimes: [application/pdf]
     signatures:
@@ -49,6 +51,7 @@ formats:
   - id: jpeg
     name: JPEG image
     family: image
+    magika_labels: [jpeg]
     extensions: [.jpg, .jpeg, .jpe, .jfif]
     mimes: [image/jpeg, image/pjpeg]
     signatures:
@@ -60,6 +63,7 @@ formats:
   - id: png
     name: PNG image
     family: image
+    magika_labels: [png]
     extensions: [.png]
     mimes: [image/png]
     signatures:
@@ -73,6 +77,7 @@ formats:
   - id: gif
     name: GIF image
     family: image
+    magika_labels: [gif]
     extensions: [.gif]
     mimes: [image/gif]
     signatures:
@@ -85,6 +90,7 @@ formats:
   - id: zip
     name: ZIP archive
     family: archive
+    magika_labels: [zip]
     extensions: [.zip]
     mimes: [application/zip, application/x-zip-compressed]
     signatures:
@@ -100,6 +106,7 @@ formats:
   - id: pe
     name: Windows executable (PE)
     family: executable
+    magika_labels: [pebin]
     extensions: [.exe, .dll, .sys, .scr, .cpl, .ocx, .efi]
     mimes: [application/vnd.microsoft.portable-executable, application/x-msdownload,
             application/x-dosexec]
@@ -116,6 +123,7 @@ formats:
   - id: ooxml
     name: Microsoft Office document (DOCX/XLSX/PPTX)
     family: document
+    magika_labels: [docx, xlsx, pptx]
     extensions: [.docx, .xlsx, .pptx, .docm, .xlsm, .pptm]
     mimes:
       - application/vnd.openxmlformats-officedocument.wordprocessingml.document
@@ -127,6 +135,7 @@ formats:
   - id: odf
     name: OpenDocument file (ODT/ODS/ODP)
     family: document
+    magika_labels: [odt, ods, odp]
     extensions: [.odt, .ods, .odp]
     mimes:
       - application/vnd.oasis.opendocument.text
@@ -138,6 +147,7 @@ formats:
   - id: epub
     name: EPUB e-book
     family: document
+    magika_labels: [epub]
     extensions: [.epub]
     mimes: [application/epub+zip]
     built_on: zip
@@ -146,6 +156,7 @@ formats:
   - id: jar
     name: Java archive (JAR)
     family: executable
+    magika_labels: [jar]
     extensions: [.jar]
     mimes: [application/java-archive]
     built_on: zip
@@ -154,6 +165,7 @@ formats:
   - id: apk
     name: Android app (APK)
     family: executable
+    magika_labels: [apk]
     extensions: [.apk]
     mimes: [application/vnd.android.package-archive]
     built_on: zip

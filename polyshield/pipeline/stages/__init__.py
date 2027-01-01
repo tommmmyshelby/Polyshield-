@@ -1,7 +1,8 @@
 """Pipeline stages.
 
 A stage's *analyser* is a plain function: it receives the path of the sample
-and returns a JSON-friendly dict. Analysers never touch the database, Flask
+and a small context dict (e.g. the declared extension and MIME type) and
+returns a JSON-friendly dict. Analysers never touch the database, Flask
 or the network. That is what lets them run inside the isolated child process.
 
 The order of PIPELINE is the order stages run in. Build steps 2-5 add the
@@ -24,4 +25,5 @@ class Stage:
 
 PIPELINE: list[Stage] = [
     Stage(name="intake", analyser="intake:analyse", check=intake.check),
+    Stage(name="identify", analyser="identify:analyse"),
 ]

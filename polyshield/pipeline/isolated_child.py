@@ -1,6 +1,6 @@
 """Entry point of the isolated child process (started by isolation.py).
 
-Reads one request from stdin: {"analyser": "module:function", "path": "..."},
+Reads one request from stdin: {"analyser": "module:function", "path": "...", "context": {...}},
 runs that analyser and writes one JSON reply to stdout. Only analysers inside
 polyshield.pipeline.stages can be run.
 """
@@ -21,7 +21,7 @@ def main() -> int:
             raise ValueError(f"invalid analyser name {analyser!r}")
         module_name, function_name = analyser.split(":")
         module = importlib.import_module(f"polyshield.pipeline.stages.{module_name}")
-        result = getattr(module, function_name)(request["path"])
+        result = getattr(module, function_name)(request["path"], request.get("context") or {})
         reply = {"ok": True, "result": result}
     except MemoryError:
         reply = {"ok": False, "error": "it ran out of memory (memory limit reached)"}

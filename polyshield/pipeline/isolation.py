@@ -60,8 +60,10 @@ def _apply_limits(limits: Limits):
     return apply
 
 
-def run_isolated(analyser: str, path: str, limits: Limits) -> dict:
-    request = json.dumps({"analyser": analyser, "path": str(path)}).encode()
+def run_isolated(analyser: str, path: str, limits: Limits, context: dict | None = None) -> dict:
+    request = json.dumps(
+        {"analyser": analyser, "path": str(path), "context": context or {}}
+    ).encode()
     with tempfile.TemporaryDirectory(prefix="polyshield-iso-") as workdir:
         try:
             completed = subprocess.run(  # noqa: S603 - fixed command, no shell, no user input

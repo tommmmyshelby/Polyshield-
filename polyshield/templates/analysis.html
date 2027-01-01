@@ -24,6 +24,34 @@
     </dl>
   </div>
 
+  {% set identity = (analysis.stages | selectattr("stage", "equalto", "identify") | first) %}
+  {% if identity and identity.result %}
+    {% set r = identity.result %}
+    <h2>Identity</h2>
+    <p class="muted small">What the file claims to be, compared with what independent detectors see.</p>
+    <table class="table">
+      <thead><tr><th>Source</th><th>Says</th><th>Details</th></tr></thead>
+      <tbody>
+        <tr><td>Claim (from the upload)</td>
+            <td>{{ r.declared.extension or "no extension" }}{% if r.declared.mime %}, {{ r.declared.mime }}{% endif %}</td>
+            <td class="muted">{{ (r.declared.formats_by_extension + r.declared.formats_by_mime) | unique | join(", ") or "no recognised claim" }}</td></tr>
+        <tr><td>libmagic</td><td>{{ r.libmagic.format or "—" }}</td>
+            <td class="muted">{{ r.libmagic.description or r.libmagic.error }}</td></tr>
+        <tr><td>Magika (deep learning)</td><td>{{ r.magika.format or r.magika.label or "—" }}</td>
+            <td class="muted">{% if r.magika.available %}{{ r.magika.description }} · score {{ "%.2f"|format(r.magika.score) }}{% else %}{{ r.magika.error }}{% endif %}</td></tr>
+        <tr><td>Header at the start</td><td>{{ r.header.format or "—" }}</td>
+            <td class="muted">Polyshield registry</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Content appears to be:</strong> {{ r.content_format or "not determined" }}
+       <span class="muted">({{ r.agreement | replace("_", " ") }})</span></p>
+    {% for f in r.findings %}
+      <div class="flash {{ 'flash-error' if f.severity == 'high' else 'flash-warning' if f.severity in ('medium', 'low') else '' }}">
+        <strong>{{ f.severity | capitalize }}:</strong> {{ f.message }}
+      </div>
+    {% endfor %}
+  {% endif %}
+
   <h2>Stages</h2>
   {% if analysis.stages %}
     <table class="table">
@@ -35,6 +63,8 @@
           <td>{{ stage.status.value }}</td>
           <td>
             {% if stage.error %}<span class="error">{{ stage.error }}</span>
+            {% elif stage.stage == "identify" %}
+              <span class="muted">see Identity above</span>
             {% elif stage.result %}
               {% for key, value in stage.result.items() %}
                 <div><span class="muted">{{ key }}:</span> <span class="mono">{{ value }}</span></div>

@@ -56,6 +56,11 @@ def run_analysis(analysis_id: int, pipeline: list[Stage] | None = None) -> None:
         "sha256": analysis.sample.sha256,
         "size": analysis.sample.size,
         "path": str(quarantine_store().path_for(analysis.sample.stored_path)),
+        # What the uploader claimed: passed to stages as evidence to check.
+        "context": {
+            "declared_ext": analysis.declared_ext,
+            "declared_mime": analysis.declared_mime,
+        },
     }
 
     for stage in pipeline:
@@ -108,7 +113,9 @@ def _stage_record(analysis: Analysis, name: str) -> StageResult:
 def _execute(stage: Stage, sample: dict) -> dict:
     if stage.isolated:
         try:
-            result = run_isolated(stage.analyser, sample["path"], isolation_limits())
+            result = run_isolated(
+                stage.analyser, sample["path"], isolation_limits(), sample["context"]
+            )
         except IsolationError as exc:
             raise StageFailed(str(exc)) from None
     else:
@@ -116,7 +123,7 @@ def _execute(stage: Stage, sample: dict) -> dict:
 
         module_name, function_name = stage.analyser.split(":")
         module = importlib.import_module(f"polyshield.pipeline.stages.{module_name}")
-        result = getattr(module, function_name)(sample["path"])
+        result = getattr(module, function_name)(sample["path"], sample["context"])
 
     if stage.check is not None:
         problem = stage.check(result, sample)

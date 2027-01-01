@@ -22,7 +22,7 @@ PARSERS = {"pikepdf", "pillow", "zipfile", "pefile"}
 MIN_SCAN_ELSEWHERE_BYTES = 4
 
 FORMAT_FIELDS = {
-    "id", "name", "family", "extensions", "mimes", "built_on", "zip_markers",
+    "id", "name", "family", "extensions", "mimes", "magika_labels", "built_on", "zip_markers",
     "signatures", "locator", "parser", "sandbox_profile",
 }  # fmt: skip
 SIGNATURE_FIELDS = {"hex", "ascii", "role", "where", "scan_elsewhere"}
@@ -62,6 +62,7 @@ class FormatSpec:
     extensions: tuple[str, ...]
     mimes: tuple[str, ...]
     signatures: tuple[Signature, ...]
+    magika_labels: tuple[str, ...] = ()
     built_on: str | None = None
     zip_markers: tuple[str, ...] = ()
     locator: str | None = None
@@ -88,6 +89,12 @@ class Registry:
     def by_mime(self, mime: str | None) -> list[FormatSpec]:
         value = (mime or "").lower()
         return [spec for spec in self.formats.values() if value and value in spec.mimes]
+
+    def by_magika_label(self, label: str | None) -> FormatSpec | None:
+        for spec in self.formats.values():
+            if label and label in spec.magika_labels:
+                return spec
+        return None
 
     def base_of(self, format_id: str) -> str:
         """The format at the bottom of the built_on chain (docx -> zip)."""
@@ -175,6 +182,9 @@ def _format(raw: dict) -> FormatSpec:
         if not (isinstance(ext, str) and ext.startswith(".") and ext == ext.lower()):
             raise RegistryError(f"{where}: extension {ext!r} must be lower case and start with '.'")
     mimes = tuple(str(m).lower() for m in raw.get("mimes") or ())
+    magika_labels = tuple(raw.get("magika_labels") or ())
+    if any(not isinstance(label, str) or label != label.lower() for label in magika_labels):
+        raise RegistryError(f"{where}: magika_labels must be lower-case names")
 
     signatures = tuple(_signature(fid, s, i) for i, s in enumerate(raw.get("signatures") or ()))
     built_on = raw.get("built_on")
@@ -197,6 +207,7 @@ def _format(raw: dict) -> FormatSpec:
         extensions=extensions,
         mimes=mimes,
         signatures=signatures,
+        magika_labels=magika_labels,
         built_on=built_on,
         zip_markers=tuple(raw.get("zip_markers") or ()),
         locator=locator,
@@ -219,6 +230,16 @@ def parse_registry(text: str) -> Registry:
         if spec.id in formats:
             raise RegistryError(f"format '{spec.id}' is defined twice")
         formats[spec.id] = spec
+
+    label_owner: dict[str, str] = {}
+    for spec in formats.values():
+        for label in spec.magika_labels:
+            if label in label_owner:
+                raise RegistryError(
+                    f"formats '{label_owner[label]}' and '{spec.id}' "
+                    f"share the Magika label {label!r}"
+                )
+            label_owner[label] = spec.id
 
     for spec in formats.values():
         if spec.built_on is not None and spec.built_on not in formats:

@@ -12,7 +12,7 @@ CHUNK = 1024 * 1024
 PREVIEW_BYTES = 32
 
 
-def analyse(path: str) -> dict:
+def analyse(path: str, context: dict | None = None) -> dict:
     digest = hashlib.sha256()
     size = 0
     with open(path, "rb") as handle:
