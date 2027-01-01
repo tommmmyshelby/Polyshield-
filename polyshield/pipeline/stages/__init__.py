@@ -26,4 +26,5 @@ class Stage:
 PIPELINE: list[Stage] = [
     Stage(name="intake", analyser="intake:analyse", check=intake.check),
     Stage(name="identify", analyser="identify:analyse"),
+    Stage(name="static", analyser="static:analyse"),
 ]

@@ -153,3 +153,23 @@ def list_analyses():
 @login_required
 def get_analysis(public_id: str):
     return jsonify(analysis_detail(get_visible_analysis(public_id)))
+
+
+def _stage_result(analysis: Analysis, name: str) -> dict | None:
+    for stage in analysis.stages:
+        if stage.stage == name:
+            return {"status": stage.status.value, "result": stage.result, "error": stage.error}
+    return None
+
+
+@api_bp.get("/analyses/<public_id>/static")
+@login_required
+def get_static(public_id: str):
+    """Identities, signatures, structure map, entropy and findings (Phase I design)."""
+    analysis = get_visible_analysis(public_id)
+    return jsonify(
+        id=analysis.public_id,
+        status=analysis.status.value,
+        identify=_stage_result(analysis, "identify"),
+        static=_stage_result(analysis, "static"),
+    )

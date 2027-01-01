@@ -52,6 +52,49 @@
     {% endfor %}
   {% endif %}
 
+  {% set static = (analysis.stages | selectattr("stage", "equalto", "static") | first) %}
+  {% if static and static.result %}
+    {% set m = static.result %}
+    <h2>File map</h2>
+    <p class="muted small">Which bytes belong to which format. Found by following each format's real
+       structure, not just its first bytes.</p>
+    <table class="table">
+      <thead><tr><th>Bytes</th><th>Size</th><th>What is there</th><th>Entropy</th></tr></thead>
+      <tbody>
+      {% for region in m.regions %}
+        <tr>
+          <td class="mono">{{ "{:,}".format(region.start) }}–{{ "{:,}".format(region.end - 1) }}</td>
+          <td>{{ "{:,}".format(region.size) }}</td>
+          <td>
+            {% if region.kind == "structure" %}{{ region.owners[0] | upper }}
+            {% elif region.kind == "overlap" %}<strong>overlap:</strong> {{ region.owners | join(" + ") | upper }}
+            {% else %}<strong>{{ region.kind }}</strong> data{% endif %}
+          </td>
+          <td>{{ "%.2f"|format(region.entropy) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% for s in m.structures %}
+      <p class="small"><strong>{{ s.format | upper }}</strong>
+        {{ "complete" if s.complete else "incomplete" }}
+        {% if s.details.subtype %}· recognised as <strong>{{ s.details.subtype }}</strong>{% endif %}
+        {% if s.details.entries is defined %}· {{ s.details.entries }} file(s) inside{% if s.details.names %}:
+          <span class="mono">{{ s.details.names[:10] | join(", ") }}</span>{% endif %}{% endif %}
+        {% if s.details.sections %}· sections <span class="mono">{{ s.details.sections | join(", ") }}</span>{% endif %}
+      </p>
+    {% endfor %}
+    <p class="small muted">Whole-file entropy {{ "%.2f"|format(m.entropy.whole) }} (0 = all identical, 8 = random).
+      {% if m.entropy.profile.jumps %}Sudden changes at byte(s)
+        {% for j in m.entropy.profile.jumps[:5] %}{{ "{:,}".format(j.offset) }} ({{ j["from"] }} → {{ j.to }}){% if not loop.last %}, {% endif %}{% endfor %}.
+      {% endif %}</p>
+    {% for f in m.findings %}
+      <div class="flash {{ 'flash-error' if f.severity == 'high' else 'flash-warning' if f.severity in ('medium', 'low') else '' }}">
+        <strong>{{ f.severity | capitalize }}:</strong> {{ f.message }}
+      </div>
+    {% endfor %}
+  {% endif %}
+
   <h2>Stages</h2>
   {% if analysis.stages %}
     <table class="table">
@@ -65,6 +108,8 @@
             {% if stage.error %}<span class="error">{{ stage.error }}</span>
             {% elif stage.stage == "identify" %}
               <span class="muted">see Identity above</span>
+            {% elif stage.stage == "static" %}
+              <span class="muted">see File map above</span>
             {% elif stage.result %}
               {% for key, value in stage.result.items() %}
                 <div><span class="muted">{{ key }}:</span> <span class="mono">{{ value }}</span></div>

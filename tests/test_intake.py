@@ -247,7 +247,7 @@ def complete(db, analysis, engine_version=ENGINE_VERSION):
     db.session.add(
         StageResult(
             analysis=analysis,
-            stage="static",
+            stage="example_stage",  # a made-up stage name, so it never clashes with real ones
             engine_version=engine_version,
             status=StageStatus.COMPLETED,
             result={"formats": ["JPEG"]},
@@ -266,7 +266,7 @@ def test_identical_file_reuses_completed_results(client, db, verified_user):
     detail = client.get(body["url"]).get_json()
     assert detail["reused_from"] == "PS-000001"
     stages = {stage["stage"]: stage for stage in detail["stages"]}
-    assert stages["static"]["result"] == {"formats": ["JPEG"]}
+    assert stages["example_stage"]["result"] == {"formats": ["JPEG"]}
 
 
 def test_results_from_an_older_engine_are_not_reused(client, db, verified_user):
