@@ -4,8 +4,14 @@ import zipfile
 
 import pytest
 
-from polyshield.engine.signatures import MAX_HITS_PER_SIGNATURE, scan_bytes, scan_file
+from polyshield.engine.signatures import (
+    MAX_HITS_PER_SIGNATURE,
+    find_embedded_pe,
+    scan_bytes,
+    scan_file,
+)
 from polyshield.registry import RegistryError, load_registry, parse_registry
+from tests import samples
 
 # --- Small, hand-made samples (no real files needed) -----------------------------
 
@@ -163,3 +169,34 @@ def test_a_50_mb_file_is_scanned_quickly(tmp_path):
     result = scan_file(big)
     assert result["leading_format"] == "jpeg"
     assert time.perf_counter() - started < 10
+
+
+# --- Windows programs hidden anywhere ("MZ" + pointer + "PE\0\0") -----------------
+
+
+def test_hidden_executable_is_found_anywhere():
+    photo = samples.jpeg()
+    offsets, capped = find_embedded_pe(photo + samples.pe() + b"tail")
+    assert offsets == [len(photo)] and not capped
+    scan = scan_bytes(photo + samples.pe())
+    assert scan["formats"]["pe"]["headers_elsewhere"] == [len(photo)]
+    assert scan["leading_format"] == "jpeg"
+
+
+def test_executable_at_byte_zero_is_not_reported_as_hidden():
+    assert find_embedded_pe(samples.pe()) == ([], False)
+    assert scan_bytes(samples.pe())["formats"]["pe"]["headers_elsewhere"] == []
+
+
+def test_mz_without_a_matching_pointer_is_ignored():
+    # "MZ" and "PE\0\0" both present, but the pointer at +0x3C does not lead there.
+    fake = b"x" * 100 + b"MZ" + b"\0" * 200 + b"PE\0\0" + b"y" * 100
+    assert find_embedded_pe(fake) == ([], False)
+    assert find_embedded_pe(samples.random_bytes(5 * 1024 * 1024)) == ([], False)
+
+
+def test_file_stuffed_with_pe_markers_is_capped_quickly():
+    started = time.perf_counter()
+    offsets, capped = find_embedded_pe((b"MZ" + b"PE\0\0" * 40) * 20_000)
+    assert capped and offsets == []
+    assert time.perf_counter() - started < 5

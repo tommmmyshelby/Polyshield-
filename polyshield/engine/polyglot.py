@@ -26,6 +26,11 @@ The labels, strongest first
                 the evidence from the earlier stages is missing
   not detected  exactly one interpretation; nothing points to a second one
 
+A hidden program gets its own warning: a complete, valid Windows executable
+inside a photo or a PDF is not a polyglot (Windows only runs an EXE that
+starts at byte 0), but a file used to smuggle a program past a filter often
+looks exactly like that. Inside an archive or an installer it is normal.
+
 Polyglot and type mismatch are reported separately: an .exe renamed to .jpg
 is a mismatch (a false claim) but not a polyglot (only one format is real).
 Polyglot is also not the same as malicious: a self-extracting installer is a
@@ -213,20 +218,29 @@ def decide(previous: dict, registry: Registry | None = None) -> dict:
             "file points to a second, unrelated format."
         )
 
+    # Leftover data with nothing recognisable in it (a region holding a complete
+    # file is already explained by the reasons above).
     extra = [
-        f for f in static.get("findings") or [] if f["code"] in ("appended_data", "prepended_data")
+        r
+        for r in static.get("regions") or []
+        if r["kind"] in ("appended", "prepended") and not r.get("contains")
     ]
-    if extra and label in (NOT_DETECTED, EMBEDDED):
+    if extra and label == NOT_DETECTED:
         reasons.append(
             "The file does carry extra data that its format does not need (see File map), but no "
             "parser accepts it as a supported format, so it is reported there, not as a polyglot."
         )
     if same_format_inside and label in (NOT_DETECTED, EMBEDDED):
-        formats = sorted({name(item["format"]) for item in same_format_inside})
-        reasons.append(
-            f"It also contains smaller {', '.join(formats)} data of the same format "
-            "(for example a preview thumbnail), which is normal."
-        )
+        examples = {
+            "image": "a photo's preview thumbnail",
+            "executable": "a program bundled by an installer",
+        }
+        for fmt in sorted({item["format"] for item in same_format_inside}):
+            example = examples.get(registry.get(fmt).family, "an attached copy")
+            reasons.append(
+                f"It also contains a smaller {name(fmt)} of the same format inside "
+                f"(for example {example}), which is common."
+            )
 
     # Type mismatch: reported next to the label, never mixed into it.
     claimed = (identify.get("declared") or {}).get("formats_by_extension", []) + (
@@ -270,7 +284,41 @@ def decide(previous: dict, registry: Registry | None = None) -> dict:
                 f"that trusts the claim would pass it and miss the {', '.join(others)} inside.",
             }
         )
+    result["findings"].extend(_hidden_programs(inside, accepted, registry))
     return result
+
+
+# Outer formats that carry programs as a normal part of their job.
+CARRIER_FAMILIES = {"archive", "executable"}
+
+
+def _hidden_programs(inside: list[dict], accepted: list[str], registry: Registry) -> list[dict]:
+    programs = [i for i in inside if registry.get(i["format"]).family == "executable"]
+    if not programs:
+        return []
+    normal = bool(accepted) and all(
+        registry.get(fmt).family in CARRIER_FAMILIES for fmt in accepted
+    )
+    places = ", ".join(_span(item) for item in programs)
+    if normal:
+        return [
+            {
+                "code": "hidden_executable",
+                "severity": "info",
+                "message": f"A complete Windows program is stored inside ({places}). Archives and "
+                "installers often carry programs, so on its own this is normal.",
+            }
+        ]
+    outer = " / ".join(registry.get(fmt).name for fmt in accepted) or "the file"
+    return [
+        {
+            "code": "hidden_executable",
+            "severity": "high",
+            "message": f"A complete, valid Windows program is hidden inside this {outer} "
+            f"({places}). Opening the file does not run it, but this is a common way to "
+            "smuggle a program past upload filters: other malware can cut it out and run it.",
+        }
+    ]
 
 
 def _finding(label: str, reasons: list[str]) -> dict:

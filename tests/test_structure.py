@@ -175,3 +175,16 @@ def test_upload_shows_the_hidden_zip(client, verified_user):
 
     page = client.get(f"/analyses/{public_id}").get_data(as_text=True)
     assert "File map" in page and "2 complete, separate structures" in page
+
+
+def test_leftover_data_says_which_complete_file_it_holds(tmp_path):
+    photo = samples.jpeg()
+    path = tmp_path / "photo.jpg"
+    path.write_bytes(photo + samples.pe())
+    result = analyse_file(path)
+    assert kinds(result) == [("structure", ["jpeg"]), ("appended", [])]  # no program owns it
+    assert result["regions"][1]["contains"] == [
+        {"format": "pe", "start": len(photo), "end": len(photo) + len(samples.pe())}
+    ]
+    message = next(f["message"] for f in result["findings"] if f["code"] == "appended_data")
+    assert "it contains a complete Windows executable (PE)" in message

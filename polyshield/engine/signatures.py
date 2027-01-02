@@ -10,6 +10,10 @@ How it works
   checked only there; short patterns like that occur by chance elsewhere.
 - Hits are capped, so a file stuffed with fake signatures cannot make the
   result huge. The result says when the cap was reached.
+- One exception for hidden programs: "MZ" is too short to search for, but a
+  real Windows executable also has "PE\0\0" at the place its header points
+  to (the number stored at byte 0x3C). "MZ" *plus* a pointer that lands exactly
+  on "PE\0\0" almost never happens by chance, so an EXE is found anywhere.
 
 Run by hand on a file:  uv run python -m polyshield.engine.signatures FILE
 """
@@ -26,6 +30,13 @@ from polyshield.registry import Registry, Signature, load_registry
 
 MAX_HITS = 1000
 MAX_HITS_PER_SIGNATURE = 100
+
+PE_MAGIC = b"PE\x00\x00"
+PE_POINTER = 0x3C  # where an EXE stores the offset of its "PE\0\0" header
+MIN_PE_HEADER_OFFSET = 64  # the DOS header alone is 64 bytes
+MAX_PE_HEADER_OFFSET = 4096  # real executables keep the PE header close to "MZ"
+MAX_PE_MAGIC_CHECKED = 200  # stop after this many "PE\0\0" (a file stuffed with them)
+MAX_EMBEDDED_PE = 20
 
 
 @dataclass(frozen=True)
@@ -50,6 +61,34 @@ def _build_scanner(registry: Registry):
     alternatives = b"|".join(re.escape(p) for p in sorted(scanned, key=len, reverse=True))
     regex = re.compile(b"(?=(" + alternatives + b"))", re.DOTALL) if scanned else None
     return regex, scanned, fixed
+
+
+def find_embedded_pe(data) -> tuple[list[int], bool]:
+    """Offsets (other than 0) where a complete-looking Windows executable starts.
+
+    For every "PE\0\0", look back up to 4 KB for an "MZ" whose pointer at
+    +0x3C is exactly the distance to that "PE\0\0". Returns (offsets, capped).
+    """
+    size = len(data)
+    found: set[int] = set()
+    capped = False
+    for checked, match in enumerate(re.finditer(re.escape(PE_MAGIC), data)):
+        if checked >= MAX_PE_MAGIC_CHECKED or len(found) >= MAX_EMBEDDED_PE:
+            capped = True
+            break
+        header = match.start()
+        lowest = max(0, header - MAX_PE_HEADER_OFFSET)
+        end = header - MIN_PE_HEADER_OFFSET + 2  # an "MZ" must start at least 64 bytes before
+        while end - 2 >= lowest:
+            mz = data.rfind(b"MZ", lowest, end)
+            if mz == -1:
+                break
+            if mz + PE_POINTER + 4 <= size:
+                pointer = int.from_bytes(data[mz + PE_POINTER : mz + PE_POINTER + 4], "little")
+                if pointer == header - mz and mz != 0:
+                    found.add(mz)
+            end = mz + 1  # keep looking further back
+    return sorted(found), capped
 
 
 def scan_bytes(data, registry: Registry | None = None) -> dict:
@@ -92,6 +131,16 @@ def scan_bytes(data, registry: Registry | None = None) -> dict:
             for sig in scanned[match.group(1)]:
                 if sig.valid_at(match.start()) or sig.scan_elsewhere:
                     add(sig, match.start())
+
+    # Hidden executables (see the module notes): found by "MZ" + pointer + "PE\0\0".
+    if "pe" in registry.formats:
+        offsets, capped = find_embedded_pe(data)
+        truncated = truncated or capped
+        for offset in offsets:
+            if len(hits) >= MAX_HITS:
+                truncated = True
+                break
+            hits.append(SignatureHit("pe", "header", offset, False, b"MZ".hex(" ")))
 
     hits.sort(key=lambda h: (h.offset, h.format, h.role))
     return _summarise(hits, truncated, registry, len(data))

@@ -56,6 +56,37 @@ def locate_structures(data, scan: dict, registry: Registry) -> list[Span]:
     return sorted(spans, key=lambda s: (s.start, s.format))
 
 
+MAX_EMBEDDED_PER_FORMAT = 3
+
+
+def locate_embedded(data, scan: dict, registry: Registry, spans: list[Span]) -> list[Span]:
+    """Complete structures that start where a normal program would not read them.
+
+    They are not owners in the file map (no program opens the file as them);
+    the region that holds one says so instead ("contains").
+    """
+    starts = {s.start for s in spans}
+    found = []
+    for fmt, info in scan["formats"].items():
+        locator = LOCATORS.get(registry.get(fmt).locator or "")
+        if locator is None:
+            continue
+        for offset in info["headers_elsewhere"][:MAX_EMBEDDED_PER_FORMAT]:
+            span = locator(data, offset) if offset not in starts else None
+            if span is not None and span.complete:
+                found.append(span)
+    return sorted(found, key=lambda s: (s.start, s.format))
+
+
+def _mark_contents(regions: list[dict], embedded: list[Span]) -> None:
+    for region in regions:
+        region["contains"] = [
+            {"format": s.format, "start": s.start, "end": s.end}
+            for s in embedded
+            if region["start"] <= s.start < region["end"]
+        ]
+
+
 def build_regions(data, spans: list[Span]) -> list[dict]:
     size = len(data)
     if size == 0:
@@ -138,6 +169,12 @@ def _findings(spans: list[Span], regions: list[dict], scan: dict, registry: Regi
         kind, where = region["kind"], _bytes_text(region)
         strength = "random-looking (compressed or encrypted)" if region["entropy"] >= 7.5 else ""
         detail = f"entropy {region['entropy']:.2f}" + (f", {strength}" if strength else "")
+        inside = region.get("contains") or []
+        if inside and kind in ("appended", "prepended", "gap"):
+            detail += "; it contains " + ", ".join(
+                f"a complete {name(c['format'])} at bytes {c['start']:,}–{c['end'] - 1:,}"
+                for c in inside
+            )
         if kind == "appended":
             before = ends_of.get(region["start"])
             after = (
@@ -206,6 +243,8 @@ def analyse_structure(data, registry: Registry | None = None) -> dict:
     scan = scan_bytes(data, registry)
     spans = locate_structures(data, scan, registry)
     regions = build_regions(data, spans)
+    embedded = locate_embedded(data, scan, registry, spans)
+    _mark_contents(regions, embedded)
     return {
         "size": len(data),
         "scan": {
@@ -217,6 +256,7 @@ def analyse_structure(data, registry: Registry | None = None) -> dict:
             "truncated": scan["truncated"],
         },
         "structures": [asdict(s) for s in spans],
+        "embedded": [asdict(s) for s in embedded],
         "regions": regions,
         "entropy": {"whole": round(shannon(data), 3), "profile": profile(data)},
         "findings": _findings(spans, regions, scan, registry),

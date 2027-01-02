@@ -1,4 +1,5 @@
 import io
+import zipfile
 
 import pytest
 
@@ -93,11 +94,51 @@ def test_honest_claim_that_hides_a_second_format(tmp_path):
     assert result["claim"]["type_mismatch"] is False  # the claim is true, just incomplete
 
 
-def test_appended_executable_is_reported_but_not_a_polyglot(tmp_path):
-    # Windows only runs a PE that starts at byte 0, so this is extra data, not a polyglot.
-    result = label_of(tmp_path, samples.jpeg() + samples.pe(), ".jpg")
+def test_unrecognised_extra_data_is_noted_but_not_a_polyglot(tmp_path):
+    result = label_of(tmp_path, samples.jpeg() + b"some appended notes\n" * 60, ".jpg")
     assert result["label"] == "not_detected"
     assert "extra data" in result["reasons"][1]
+
+
+# --- Programs hidden inside other files ---------------------------------------------
+
+
+def codes_and_severity(result):
+    return [(f["code"], f["severity"]) for f in result["findings"]]
+
+
+@pytest.mark.parametrize(
+    ("outer", "ext"), [(samples.jpeg, ".jpg"), (samples.png, ".png"), (samples.pdf, ".pdf")]
+)
+def test_program_hidden_in_a_photo_or_pdf_is_embedded_and_flagged(tmp_path, outer, ext):
+    # Windows only runs an EXE that starts at byte 0, so this is not a polyglot,
+    # but a program riding inside a photo is a classic smuggling trick.
+    data = outer() + samples.pe()
+    result = label_of(tmp_path, data, ext)
+    assert result["label"] == "embedded"
+    assert result["is_polyglot"] is False
+    start = len(outer())
+    assert result["evidence"]["embedded_valid"] == [
+        {"format": "pe", "start": start, "end": len(data)}
+    ]
+    assert ("hidden_executable", "high") in codes_and_severity(result)
+
+
+def test_program_inside_an_archive_is_normal(tmp_path):
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as z:  # stored, not compressed
+        z.writestr("setup.exe", samples.pe())
+    result = label_of(tmp_path, archive.getvalue(), ".zip")
+    assert result["label"] == "embedded"
+    assert ("hidden_executable", "info") in codes_and_severity(result)
+
+
+def test_program_bundled_in_an_installer_is_common(tmp_path):
+    result = label_of(tmp_path, samples.pe() + samples.pe(), ".exe")
+    assert result["label"] == "not_detected"
+    assert "hidden_executable" not in [code for code, _ in codes_and_severity(result)]
+    assert "bundled by an installer" in result["reasons"][-1]
+    assert not any("extra data" in reason for reason in result["reasons"])
 
 
 # --- Rules that need hand-made evidence ------------------------------------------------
@@ -192,6 +233,14 @@ def test_upload_gets_a_polyglot_label(client, verified_user):
 
     page = client.get(f"/analyses/{public_id}").get_data(as_text=True)
     assert "Polyglot check" in page and "Polyglot confirmed" in page
+
+
+def test_upload_warns_about_a_hidden_program(client, verified_user):
+    public_id = upload(client, samples.jpeg() + samples.pe())
+    result = client.get(f"/api/analyses/{public_id}/polyglot").get_json()["polyglot"]["result"]
+    assert result["label"] == "embedded"
+    page = client.get(f"/analyses/{public_id}").get_data(as_text=True)
+    assert "Hidden executable:" in page and "smuggle a program" in page
 
 
 def test_other_users_cannot_see_the_polyglot_result(client, verified_user, make_user, login):

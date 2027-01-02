@@ -40,6 +40,9 @@
       <ul>
         {% for reason in p.reasons %}<li>{{ reason }}</li>{% endfor %}
       </ul>
+      {% for f in p.findings[1:] %}
+        <p class="small {{ 'error' if f.severity == 'high' else '' }}"><strong>{{ f.code | replace("_", " ") | capitalize }}:</strong> {{ f.message }}</p>
+      {% endfor %}
       {% if p.claim.type_mismatch %}
         <p class="error small">Separately: the file's claimed type does not match its content (see Identity).</p>
       {% endif %}

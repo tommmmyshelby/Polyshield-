@@ -111,8 +111,9 @@ formats:
     mimes: [application/vnd.microsoft.portable-executable, application/x-msdownload,
             application/x-dosexec]
     signatures:
-      # "MZ" is only 2 bytes, so it is checked at byte 0 only; the locator then
-      # follows the header to the "PE\0\0" signature to confirm it.
+      # "MZ" is only 2 bytes, so as a plain signature it is checked at byte 0 only;
+      # the locator then follows the header to the "PE\0\0" signature to confirm it.
+      # EXEs hidden elsewhere are found by the scanner's MZ + pointer + "PE\0\0" check.
       - {ascii: "MZ", role: header, where: start, scan_elsewhere: false}
     locator: pe
     parser: pefile

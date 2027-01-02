@@ -8,4 +8,4 @@ ENGINE_VERSION changes only when the analysis logic changes (rules, parsers,
 """
 
 APP_VERSION = "0.1.0"
-ENGINE_VERSION = "0.2.0"  # 0.2.0: polyglot decision stage (end of build step 2)
+ENGINE_VERSION = "0.2.1"  # 0.2.1: finds Windows programs hidden anywhere in a file
