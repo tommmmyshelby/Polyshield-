@@ -173,3 +173,16 @@ def get_static(public_id: str):
         identify=_stage_result(analysis, "identify"),
         static=_stage_result(analysis, "static"),
     )
+
+
+@api_bp.get("/analyses/<public_id>/polyglot")
+@login_required
+def get_polyglot(public_id: str):
+    """The polyglot label with its reasons, and the parser checks it is based on."""
+    analysis = get_visible_analysis(public_id)
+    return jsonify(
+        id=analysis.public_id,
+        status=analysis.status.value,
+        polyglot=_stage_result(analysis, "polyglot"),
+        validate=_stage_result(analysis, "validate"),
+    )

@@ -29,3 +29,12 @@ body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: var(--fg); backgr
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .mono { font-family: ui-monospace, monospace; font-size: .9rem; }
+
+/* Polyglot check: a coloured edge shows the label at a glance. */
+.polyglot { border-left: 6px solid #9aa4b2; }
+.polyglot-label { font-size: 1.15rem; font-weight: 700; margin: 0 0 .4rem; }
+.polyglot-confirmed, .polyglot-likely { border-left-color: #c0392b; }
+.polyglot-possible { border-left-color: #d68910; }
+.polyglot-uncertain { border-left-color: #7d6608; }
+.polyglot-embedded { border-left-color: #2e86c1; }
+.polyglot-not_detected { border-left-color: #229954; }

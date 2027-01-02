@@ -12,7 +12,20 @@ A *polyglot file* is a single file that is valid in two or more file formats at 
 
 ## Status
 
-Phase II implementation in progress.
+Phase II implementation in progress. Build step 2 (the rules engine) is complete: every upload
+goes through the stages `intake → identify → static → validate → polyglot` and gets one of six
+polyglot labels:
+
+| Label | Meaning |
+|---|---|
+| confirmed | real parsers accept the whole file as two unrelated formats, both cleanly |
+| likely | the same, but one parser had to repair or tolerate damage |
+| possible | one format is accepted; there is real evidence of a second that no parser accepts |
+| embedded | a valid file of another format is stored inside (not a polyglot) |
+| uncertain | the rules cannot decide (nothing supported is accepted, or evidence is missing) |
+| not_detected | only one interpretation |
+
+Results: `GET /api/analyses/<id>`, `/api/analyses/<id>/static` and `/api/analyses/<id>/polyglot`.
 
 ## Development setup (WSL2 / Ubuntu 24.04)
 

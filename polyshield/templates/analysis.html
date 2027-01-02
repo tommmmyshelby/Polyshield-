@@ -24,6 +24,30 @@
     </dl>
   </div>
 
+  {% set poly = (analysis.stages | selectattr("stage", "equalto", "polyglot") | first) %}
+  {% if poly and poly.result %}
+    {% set p = poly.result %}
+    {% set titles = {"confirmed": "Polyglot confirmed", "likely": "Polyglot likely",
+                     "possible": "Possible polyglot", "embedded": "Embedded file, not a polyglot",
+                     "uncertain": "Uncertain", "not_detected": "No polyglot detected"} %}
+    <h2>Polyglot check</h2>
+    <div class="card polyglot polyglot-{{ p.label }}">
+      <p class="polyglot-label">{{ titles.get(p.label, p.label) }}</p>
+      {% if p.interpretations %}
+        <p>Real parsers accept the whole file as:
+          {% for i in p.interpretations %}<strong>{{ i.name }}</strong>{% if not i.clean %} <span class="muted">(after repairs)</span>{% endif %}{% if not loop.last %} + {% endif %}{% endfor %}</p>
+      {% endif %}
+      <ul>
+        {% for reason in p.reasons %}<li>{{ reason }}</li>{% endfor %}
+      </ul>
+      {% if p.claim.type_mismatch %}
+        <p class="error small">Separately: the file's claimed type does not match its content (see Identity).</p>
+      {% endif %}
+      <p class="muted small">Polyglot is not the same as malicious: this says how many formats the file is,
+         not whether it is harmful. Risk is decided in later stages.</p>
+    </div>
+  {% endif %}
+
   {% set identity = (analysis.stages | selectattr("stage", "equalto", "identify") | first) %}
   {% if identity and identity.result %}
     {% set r = identity.result %}
@@ -152,6 +176,8 @@
               <span class="muted">see File map above</span>
             {% elif stage.stage == "validate" %}
               <span class="muted">see Parser checks above</span>
+            {% elif stage.stage == "polyglot" %}
+              <span class="muted">see Polyglot check above</span>
             {% elif stage.result %}
               {% for key, value in stage.result.items() %}
                 <div><span class="muted">{{ key }}:</span> <span class="mono">{{ value }}</span></div>
@@ -166,8 +192,8 @@
     <p class="muted">Waiting for a worker to start.</p>
   {% endif %}
   {% if analysis.verdict and analysis.verdict.value == "undetermined" %}
-    <p class="muted small">Verdict "undetermined": the detection stages (static analysis, polyglot check,
-       risk scoring) are added in the next build steps.</p>
+    <p class="muted small">Verdict "undetermined": the polyglot check is done, but the
+       final verdict needs the risk and sandbox stages added in the next build steps.</p>
   {% endif %}
   <p class="muted small">The declared name and types come from your browser and are treated as claims to check,
      not facts.</p>

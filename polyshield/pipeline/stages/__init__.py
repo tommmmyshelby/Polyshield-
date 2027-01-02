@@ -7,7 +7,7 @@ Analysers never touch the database, Flask or the network. That is what
 lets them run inside the isolated child process.
 
 The order of PIPELINE is the order stages run in. Later build steps add
-the polyglot decision, feature, risk, sandbox and fusion stages here.
+the feature, risk, sandbox and fusion stages here.
 """
 
 from collections.abc import Callable
@@ -29,4 +29,6 @@ PIPELINE: list[Stage] = [
     Stage(name="identify", analyser="identify:analyse"),
     Stage(name="static", analyser="static:analyse"),
     Stage(name="validate", analyser="validate:analyse"),
+    # Reads only the earlier results, never the file, so it needs no isolation.
+    Stage(name="polyglot", analyser="polyglot:analyse", isolated=False),
 ]
